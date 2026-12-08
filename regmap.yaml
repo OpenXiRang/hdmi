@@ -1,0 +1,53 @@
+ip: hdmi
+contract: { aw: 8, dw: 32 }
+base: 0x1002C000
+size: 0x100
+regs:
+  - name: ctrl
+    offset: 0x00
+    desc: Control ([0] enable, [1] irq_en, [2] clear_cnt)
+    fields: [{ name: val, width: 32, sw: rw, hw: r, reset: 1 }]
+  - name: rgb_in
+    offset: 0x04
+    desc: Push pixel ({sync[26:24], R[23:16], G[15:8], B[7:0]})
+    fields: [{ name: val, width: 32, sw: w, hw: na, swmod: true, wrdata: true, reset: 0 }]
+  - name: aud_in
+    offset: 0x08
+    desc: Push 24-bit HDMI audio PCM word
+    fields: [{ name: val, width: 32, sw: w, hw: na, swmod: true, wrdata: true, reset: 0 }]
+  - name: tmds_ch0
+    offset: 0x0C
+    desc: Last 10-bit TMDS Blue/sync symbol and updated disparity
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: tmds_ch1
+    offset: 0x10
+    desc: Last 10-bit TMDS Green symbol
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: tmds_ch2
+    offset: 0x14
+    desc: Last 10-bit TMDS Red symbol
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: info_hdr
+    offset: 0x18
+    desc: AVI InfoFrame header bytes
+    fields: [{ name: val, width: 32, sw: rw, hw: r, reset: 0x82020D }]
+  - name: info_pkt
+    offset: 0x1C
+    desc: Last InfoFrame header with checksum byte
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: sts
+    offset: 0x20
+    desc: Status ([0] done, [1] vsync_irq, [15:8] pix_cnt, [23:16] aud_cnt)
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: arch_id
+    offset: 0xF4
+    desc: Architecture identifier
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: cap
+    offset: 0xF8
+    desc: Hardware capability mask
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]
+  - name: version
+    offset: 0xFC
+    desc: IP version identifier
+    fields: [{ name: val, width: 32, sw: r, hw: w, volatile: true }]

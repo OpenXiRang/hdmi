@@ -1,0 +1,59 @@
+name: hdmi
+version: 0.1.0
+spec: '0.3'
+kind: ip
+lang: bsv
+identity:
+  slug: hdmi-xirang-bsv
+  display_name: HDMI 1.4b TMDS Transmitter
+  summary: HDMI 1.4b TMDS encoder with running disparity, Data Island InfoFrame packetizer, and optional audio stream FIFO.
+  category: media
+  subcategories:
+  - hdmi
+  - tmds
+  ip_family: hdmi
+  integration_profile:
+  - apb4-slave
+  maturity: simulated
+contract:
+  version: 1
+  ctrl:
+    shape: flat
+    aw: 8
+    dw: 32
+  irq:
+  - name: irq
+    kind: level
+params:
+  fifoDepth:
+    type: int
+    default: 16
+    range: [8, 32]
+features:
+  audio:
+    type: bool
+    default: true
+    desc: Enable HDMI audio sample packetizer FIFO
+test:
+  unused:
+  - rgb_in_wr
+  - rgb_in_wr_val
+  - aud_in_wr
+  - aud_in_wr_val
+  extra:
+  - fifoDepth: 8
+    audio: false
+  - fifoDepth: 32
+    audio: true
+emit:
+- kind: bsv
+  package: Hdmi
+  module: mkHdmi
+  config_type: HdmiCfg
+  interface: HdmiIfc
+  ctrl: regs
+- kind: verilog-flat
+  bus: apb4
+deps:
+  hwcore: ^0.1
+  amba: ^0.1
