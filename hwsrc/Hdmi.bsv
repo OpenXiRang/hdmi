@@ -3,6 +3,7 @@ package Hdmi;
 import ConfigReg::*;
 import RegIf::*;
 import HdmiRegs::*;
+import Tmds::*;
 
 typedef struct {
   Bool audio;
@@ -12,46 +13,6 @@ interface HdmiIfc#(numeric type aw, numeric type dw, numeric type fifoDepth);
   interface RegIf#(aw, dw) regs;
   (* always_ready *) method Bool irq;
 endinterface
-
-function Bit#(4) popcnt8(Bit#(8) v);
-  Bit#(4) c = 0;
-  for (Integer i = 0; i < 8; i = i + 1) c = c + zeroExtend(v[i]);
-  return c;
-endfunction
-
-function Tuple2#(Bit#(10), Int#(6)) tmdsEncode(Bit#(8) d, Bit#(2) ctl, Bool de, Int#(6) disp);
-  if (!de) begin
-    Bit#(10) ctok = (ctl == 2'b00) ? 10'b1101010100
-                  : ((ctl == 2'b01) ? 10'b0010101011
-                  : ((ctl == 2'b10) ? 10'b0101010100 : 10'b1010101011));
-    return tuple2(ctok, 0);
-  end else begin
-    Bit#(4) n1 = popcnt8(d);
-    Bool useXnor = (n1 > 4) || (n1 == 4 && d[0] == 1'b0);
-    Bit#(9) qm = 0;
-    qm[0] = d[0];
-    for (Integer i = 1; i < 8; i = i + 1)
-      qm[i] = useXnor ? ~(qm[i - 1] ^ d[i]) : (qm[i - 1] ^ d[i]);
-    qm[8] = useXnor ? 1'b0 : 1'b1;
-
-    Int#(6) n1qm = unpack(zeroExtend(popcnt8(qm[7:0])));
-    Int#(6) n0qm = 8 - n1qm;
-    Int#(6) bal = n1qm - n0qm;
-    Bit#(10) qout = 0;
-    Int#(6) nxDisp = disp;
-    if (disp == 0 || n1qm == 4) begin
-      qout = { ~qm[8], qm[8], (qm[8] == 1'b0) ? ~qm[7:0] : qm[7:0] };
-      nxDisp = (qm[8] == 1'b0) ? (disp - bal) : (disp + bal);
-    end else if ((disp > 0 && n1qm > 4) || (disp < 0 && n1qm < 4)) begin
-      qout = { 1'b1, qm[8], ~qm[7:0] };
-      nxDisp = disp + (qm[8] == 1'b1 ? 2 : 0) - bal;
-    end else begin
-      qout = { 1'b0, qm[8], qm[7:0] };
-      nxDisp = disp - (qm[8] == 1'b0 ? 2 : 0) + bal;
-    end
-    return tuple2(qout, nxDisp);
-  end
-endfunction
 
 module mkHdmi#(HdmiCfg cfg)(HdmiIfc#(aw, dw, fifoDepth))
     provisos (Mul#(TDiv#(dw, 8), 8, dw), Add#(_a, 8, aw), Add#(_w0, 32, dw));
@@ -74,7 +35,7 @@ module mkHdmi#(HdmiCfg cfg)(HdmiIfc#(aw, dw, fifoDepth))
   Reg#(Bit#(32)) rgbV[2] <- mkCReg(2, 0);
   Reg#(Bool)     audP[2] <- mkCReg(2, False);
 
-  Bit#(8) infoCsum = 8'h00 - (r.info_hdr[7:0] + r.info_hdr[15:8] + r.info_hdr[23:16]);
+  Bit#(8) infoCsum = hdmiInfoCsum(r.info_hdr);
 
   (* no_implicit_conditions, fire_when_enabled *)
   rule drive_regs;

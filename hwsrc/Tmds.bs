@@ -1,0 +1,52 @@
+package Tmds(
+  tmdsEncode,
+  hdmiInfoCsum
+) where
+
+import qualified Vector
+import qualified List
+
+popcnt8 :: Bit 8 -> Bit 4
+popcnt8 v =
+  let bits :: Vector.Vector 8 (Bit 1) = unpack v
+  in Vector.foldl (\ c b -> c + zeroExtend b) (0 :: Bit 4) bits
+
+tmdsEncode :: Bit 8 -> Bit 2 -> Bool -> Int 6 -> (Bit 10, Int 6)
+tmdsEncode d ctl de disp =
+  if not de then
+    let ctok :: Bit 10 = case ctl of
+          0 -> 0b1101010100
+          1 -> 0b0010101011
+          2 -> 0b0101010100
+          _ -> 0b1010101011
+    in (ctok, 0)
+  else
+    let n1 :: Bit 4 = popcnt8 d
+        useXnor :: Bool = n1 > 4 || (n1 == 4 && d[0:0] == 0)
+        qm0 :: Bit 1 = d[0:0]
+        go :: (Bit 1, Bit 8) -> Integer -> (Bit 1, Bit 8)
+        go (prev, acc) i =
+          let nxt :: Bit 1 = if i == 0 then qm0
+                             else if useXnor then invert (prev ^ d[i:i])
+                             else prev ^ d[i:i]
+              bitMask :: Bit 8 = (zeroExtend nxt) << i
+          in (nxt, acc | bitMask)
+        (_, qmLo) = List.foldl go (qm0, 0 :: Bit 8) (List.upto 0 7)
+        qm8  :: Bit 1 = if useXnor then 0 else 1
+        n1qm :: Int 6 = unpack (zeroExtend (popcnt8 qmLo))
+        bal  :: Int 6 = n1qm - (8 - n1qm)
+    in if disp == 0 || n1qm == 4 then
+         let out :: Bit 10 = (invert qm8) ++ qm8 ++ (if qm8 == 0 then invert qmLo else qmLo)
+             nxD :: Int 6 = if qm8 == 0 then disp - bal else disp + bal
+         in (out, nxD)
+       else if (disp > 0 && n1qm > 4) || (disp < 0 && n1qm < 4) then
+         let out :: Bit 10 = (1 :: Bit 1) ++ qm8 ++ invert qmLo
+             nxD :: Int 6 = disp + (if qm8 == 1 then 2 else 0) - bal
+         in (out, nxD)
+       else
+         let out :: Bit 10 = (0 :: Bit 1) ++ qm8 ++ qmLo
+             nxD :: Int 6 = disp - (if qm8 == 0 then 2 else 0) + bal
+         in (out, nxD)
+
+hdmiInfoCsum :: Bit 32 -> Bit 8
+hdmiInfoCsum hdr = 0x00 - (hdr[7:0] + hdr[15:8] + hdr[23:16])

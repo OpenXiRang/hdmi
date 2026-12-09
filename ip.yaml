@@ -2,7 +2,9 @@ name: hdmi
 version: 0.1.0
 spec: '0.3'
 kind: ip
-lang: bsv
+lang:
+- bsv
+- bh
 identity:
   slug: hdmi-xirang-bsv
   display_name: HDMI 1.4b TMDS Transmitter
